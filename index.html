@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Hockey 2D — FrizeDev</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap');
+
+/* ─── Reset ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* ══ CSS Variables (overridden by JS per theme) ══ */
+:root {
+  --menu-bg:         #f0f4fb;
+  --game-bg:         #dce6f5;
+  --card-bg:         #ffffff;
+  --ui-text:         #1a2a4a;
+  --ui-muted:        #8a9ab5;
+  --btn-primary:     #1a2a4a;
+  --btn-primary-hover: #243654;
+  --toggle-on:       #1a2a4a;
+  --row-border:      rgba(0,0,0,0.06);
+  --chip-border:     rgba(0,0,0,0.12);
+  --input-bg:        rgba(0,0,0,0.03);
+  --btn-ghost:       rgba(0,0,0,0.06);
+  --btn-ghost-hover: rgba(0,0,0,0.1);
+  --splash-bg:       linear-gradient(160deg, #1a2a4a 0%, #0f1e36 100%);
+  --ui-danger:       #c0392b;
+}
+
+/* ═══════════════════════════════════
+   SCREENS
+═══════════════════════════════════ */
+#app { position: fixed; inset: 0; }
+
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.screen.visible { opacity: 1; pointer-events: all; }
+
+/* ═══════════════════════════════════
+   SPLASH
+═══════════════════════════════════ */
+#screen-splash {
+  background: var(--splash-bg);
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+}
+.splash-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.38);
+}
+.splash-content {
+  position: relative; z-index: 2;
+  text-align: center; color: #fff;
+  display: flex; flex-direction: column;
+  align-items: center;
+}
+.splash-brand {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(12px, 3vw, 16px);
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 18px;
+}
+.splash-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(64px, 18vw, 112px);
+  line-height: 0.9;
+  color: #fff;
+}
+.splash-title-2d {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(24px, 7vw, 42px);
+  color: rgba(255,255,255,0.45);
+  letter-spacing: 0.15em;
+  margin-top: 6px;
+}
+.splash-rule {
+  width: 32px; height: 1.5px;
+  background: rgba(255,255,255,0.3);
+  margin: 24px auto;
+}
+.tap-hint {
+  font-size: clamp(11px, 2.5vw, 14px);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+  animation: blink 2.5s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:.45} 50%{opacity:.9} }
+
+/* ═══════════════════════════════════
+   MENU
+═══════════════════════════════════ */
+#screen-menu { background: var(--menu-bg); }
+.menu-logo-wrap { text-align: center; margin-bottom: 42px; }
+.menu-logo {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(38px, 10vw, 56px);
+  color: var(--ui-text);
+  line-height: 1;
+}
+.menu-sub {
+  font-size: clamp(11px, 2vw, 13px);
+  color: var(--ui-muted);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  margin-top: 5px;
+}
+.menu-nav { display: flex; flex-direction: column; gap: 11px; width: min(290px, 82vw); }
+
+/* ═══════════════════════════════════
+   BUTTONS
+═══════════════════════════════════ */
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 14px 26px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(14px, 3vw, 15px);
+  font-weight: 500;
+  border: none; border-radius: 11px;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.15s, background 0.18s, opacity 0.15s;
+}
+.btn:active { transform: scale(0.96); }
+.btn .ico { font-size: 17px; }
+
+.btn-primary {
+  background: var(--btn-primary);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.16);
+}
+.btn-primary:hover { background: var(--btn-primary-hover); box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
+
+.btn-ghost {
+  background: var(--btn-ghost);
+  color: var(--ui-text);
+}
+.btn-ghost:hover { background: var(--btn-ghost-hover); }
+
+.btn-danger {
+  background: transparent;
+  color: var(--ui-danger);
+  border: 1.5px solid var(--ui-danger);
+}
+.btn-danger:hover { background: rgba(192,57,43,0.07); }
+
+.btn-sm { padding: 10px 18px; font-size: 13px; border-radius: 9px; }
+
+/* ═══════════════════════════════════
+   SETTINGS
+═══════════════════════════════════ */
+#screen-settings {
+  background: var(--menu-bg);
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+.settings-inner {
+  width: min(420px, 94vw);
+  padding: 28px 0 48px;
+}
+.settings-head {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 24px; padding: 0 2px;
+}
+.back-btn {
+  width: 40px; height: 40px;
+  background: var(--btn-ghost); border: none; border-radius: 10px;
+  font-size: 19px; color: var(--ui-text);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s; flex-shrink: 0;
+}
+.back-btn:hover { background: var(--btn-ghost-hover); }
+.settings-h1 {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(24px, 6vw, 32px);
+  color: var(--ui-text);
+}
+
+/* Card sections */
+.s-card {
+  background: var(--card-bg);
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.s-card-label {
+  font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ui-muted);
+  padding: 13px 16px 5px;
+}
+.s-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; gap: 14px;
+  border-bottom: 1px solid var(--row-border);
+}
+.s-row:last-child { border-bottom: none; }
+.s-row-label { font-size: clamp(13px, 2.8vw, 14px); color: var(--ui-text); flex: 1; }
+.s-row-label small { display: block; font-size: 11px; color: var(--ui-muted); margin-top: 2px; }
+
+/* Toggle */
+.toggle { position: relative; width: 46px; height: 25px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--toggle-off, #d0d0d0);
+  border-radius: 25px; cursor: pointer;
+  transition: background 0.22s;
+}
+.toggle-track::after {
+  content: ''; position: absolute;
+  width: 19px; height: 19px;
+  top: 3px; left: 3px;
+  background: #fff; border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.22);
+  transition: transform 0.22s;
+}
+.toggle input:checked ~ .toggle-track { background: var(--toggle-on); }
+.toggle input:checked ~ .toggle-track::after { transform: translateX(21px); }
+
+/* Chips */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip {
+  padding: 5px 12px;
+  border-radius: 7px; font-size: 12px; font-weight: 500;
+  border: 1.5px solid var(--chip-border);
+  background: transparent; color: var(--ui-text);
+  cursor: pointer; transition: all 0.14s;
+}
+.chip.on { border-color: var(--btn-primary); background: var(--btn-primary); color: #fff; }
+
+/* Theme grid */
+.theme-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 9px; padding: 11px 13px 13px;
+}
+.theme-sw {
+  border-radius: 10px; overflow: hidden;
+  cursor: pointer; border: 2.5px solid transparent;
+  transition: border-color 0.18s, transform 0.13s;
+  aspect-ratio: 4/3; position: relative;
+}
+.theme-sw:active { transform: scale(0.95); }
+.theme-sw.on { border-color: var(--btn-primary); }
+.theme-sw-inner {
+  width: 100%; height: 100%;
+  display: flex; align-items: flex-end; padding: 5px 8px;
+}
+.theme-sw-name {
+  font-size: 10px; font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.55);
+  letter-spacing: 0.05em; text-transform: uppercase;
+}
+
+/* URL input row */
+.url-row { padding: 10px 13px 13px; display: flex; gap: 8px; }
+.url-input {
+  flex: 1; padding: 10px 12px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px;
+  border: 1.5px solid var(--row-border);
+  border-radius: 8px; background: var(--input-bg);
+  color: var(--ui-text); outline: none;
+  transition: border-color 0.18s;
+}
+.url-input:focus { border-color: var(--btn-primary); }
+.apply-btn {
+  padding: 10px 14px;
+  background: var(--btn-primary); color: #fff;
+  border: none; border-radius: 8px;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  white-space: nowrap; transition: background 0.15s;
+  flex-shrink: 0;
+}
+.apply-btn:active { transform: scale(0.96); }
+
+/* ═══════════════════════════════════
+   GAME SCREEN
+═══════════════════════════════════ */
+#screen-game { background: var(--game-bg); padding: 0; }
+#game-canvas {
+  display: block; position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  touch-action: none;
+}
+
+/* HUD */
+.hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 54px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px;
+  pointer-events: none;
+  z-index: 10;
+}
+.hud-side { display: flex; align-items: center; gap: 8px; }
+.hud-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.hud-label { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-muted); }
+.hud-num {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(28px, 8vw, 42px); line-height: 1;
+  color: var(--ui-text);
+}
+.hud-sep {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(20px, 5vw, 28px);
+  color: var(--ui-muted);
+}
+
+#fps-display {
+  position: absolute; top: 57px; right: 14px;
+  font-size: 11px; font-weight: 600;
+  color: var(--ui-muted); letter-spacing: 0.08em;
+  z-index: 10; pointer-events: none;
+  display: none;
+}
+
+#pause-btn {
+  position: absolute; top: 11px; right: 14px;
+  width: 34px; height: 34px;
+  background: var(--btn-ghost); border: none; border-radius: 9px;
+  font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 20; color: var(--ui-text);
+  transition: background 0.15s;
+  pointer-events: all;
+}
+#pause-btn:active { transform: scale(0.94); }
+
+/* ═══════════════════════════════════
+   GOAL BANNER (slides from top-left)
+═══════════════════════════════════ */
+#goal-bar {
+  position: absolute;
+  top: 0; left: 0;
+  width: 50%; height: 4px;
+  border-radius: 0 0 3px 0;
+  transform: translateX(-102%);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 30; pointer-events: none;
+}
+#goal-bar.show { transform: translateX(0); }
+
+#goal-pill {
+  position: absolute;
+  top: 60px; left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(20px, 5.5vw, 28px);
+  color: var(--ui-text);
+  background: var(--card-bg);
+  padding: 8px 22px;
+  border-radius: 30px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.1);
+  white-space: nowrap;
+  z-index: 31; pointer-events: none;
+}
+#goal-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ═══════════════════════════════════
+   PAUSE
+═══════════════════════════════════ */
+#screen-pause {
+  background: rgba(0,0,0,0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 50;
+}
+.modal-card {
+  background: var(--card-bg);
+  border-radius: 20px;
+  padding: 30px 26px;
+  width: min(270px, 84vw);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+  display: flex; flex-direction: column; gap: 11px;
+  text-align: center;
+}
+.modal-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(24px, 6vw, 30px);
+  color: var(--ui-text);
+  margin-bottom: 2px;
+}
+
+/* ═══════════════════════════════════
+   GAME OVER
+═══════════════════════════════════ */
+#screen-gameover {
+  background: rgba(0,0,0,0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 60;
+}
+.go-card {
+  background: var(--card-bg);
+  border-radius: 22px;
+  padding: 34px 30px;
+  width: min(290px, 86vw);
+  box-shadow: 0 12px 48px rgba(0,0,0,0.22);
+  display: flex; flex-direction: column;
+  align-items: center; gap: 9px; text-align: center;
+}
+.go-emoji  { font-size: 44px; line-height: 1.1; }
+.go-result { font-family: 'DM Serif Display', serif; font-size: clamp(22px,6vw,28px); color: var(--ui-text); }
+.go-score  {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(44px,12vw,60px); line-height: 1;
+  display: flex; align-items: center; gap: 10px;
+  margin: 4px 0 12px;
+}
+.go-blue { color: #3a6bc8; }
+.go-sep  { color: var(--ui-muted); font-size: 0.6em; }
+.go-red  { color: #c83a3a; }
+.go-actions { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+
+/* ═══════════════════════════════════
+   EXIT DIALOG
+═══════════════════════════════════ */
+#exit-dialog {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  background: rgba(0,0,0,0.38);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.22s;
+}
+#exit-dialog.visible { opacity: 1; pointer-events: all; }
+.exit-card {
+  background: var(--card-bg);
+  border-radius: 18px; padding: 26px 24px 20px;
+  width: min(270px, 84vw); text-align: center;
+  box-shadow: 0 8px 36px rgba(0,0,0,0.18);
+}
+.exit-card p { font-size: 14px; color: var(--ui-text); line-height: 1.55; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══ SPLASH ══ -->
+  <div class="screen visible" id="screen-splash">
+    <div class="splash-overlay"></div>
+    <div class="splash-content">
+      <div class="splash-brand">FrizeDev</div>
+      <div class="splash-title">Hockey</div>
+      <div class="splash-title-2d">2D</div>
+      <div class="splash-rule"></div>
+      <div class="tap-hint">Tap to Start</div>
+    </div>
+  </div>
+
+  <!-- ══ MENU ══ -->
+  <div class="screen" id="screen-menu">
+    <div class="menu-logo-wrap">
+      <div class="menu-logo">Hockey 2D</div>
+      <div class="menu-sub">by FrizeDev</div>
+    </div>
+    <nav class="menu-nav">
+      <button class="btn btn-primary" onclick="App.startGame()">
+        <span class="ico">🏒</span> Играть
+      </button>
+      <button class="btn btn-ghost" onclick="App.gotoSettings()">
+        <span class="ico">⚙️</span> Настройки
+      </button>
+      <button class="btn btn-danger" onclick="App.exitApp()">
+        <span class="ico">✕</span> Выход
+      </button>
+    </nav>
+  </div>
+
+  <!-- ══ SETTINGS ══ -->
+  <div class="screen" id="screen-settings">
+    <div class="settings-inner">
+      <div class="settings-head">
+        <button class="back-btn" onclick="App.showScreen('menu')">←</button>
+        <div class="settings-h1">Настройки</div>
+      </div>
+
+      <!-- Темы -->
+      <div class="s-card">
+        <div class="s-card-label">Тема</div>
+        <div class="theme-grid" id="theme-grid"></div>
+      </div>
+
+      <!-- Масштаб -->
+      <div class="s-card">
+        <div class="s-card-label">Масштаб поля</div>
+        <div class="s-row">
+          <span class="s-row-label">Размер</span>
+          <div class="chips" id="scale-chips">
+            <button class="chip" data-v="0.75" onclick="App.setScale(0.75)">Мал.</button>
+            <button class="chip on" data-v="1"    onclick="App.setScale(1)">Ср.</button>
+            <button class="chip" data-v="1.2"  onclick="App.setScale(1.2)">Бол.</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FPS -->
+      <div class="s-card">
+        <div class="s-card-label">Интерфейс</div>
+        <div class="s-row">
+          <span class="s-row-label">Показывать FPS</span>
+          <label class="toggle">
+            <input type="checkbox" id="fps-toggle" onchange="App.setFps(this.checked)">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Сторона -->
+      <div class="s-card">
+        <div class="s-card-label">Управление</div>
+        <div class="s-row">
+          <span class="s-row-label">Сторона игрока<small>Ваша половина поля</small></span>
+          <div class="chips" id="side-chips">
+            <button class="chip on" data-v="bottom" onclick="App.setSide('bottom')">Низ</button>
+            <button class="chip"    data-v="top"    onclick="App.setSide('top')">Верх</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Свой фон -->
+      <div class="s-card">
+        <div class="s-card-label">Свой фон (URL)</div>
+        <div class="url-row">
+          <input class="url-input" id="bg-url" type="url"
+                 placeholder="https://example.com/bg.jpg"
+                 autocomplete="off" spellcheck="false">
+          <button class="apply-btn" onclick="App.applyBgUrl()">OK</button>
+        </div>
+      </div>
+
+      <div style="height:8px;"></div>
+      <button class="btn btn-primary" onclick="App.showScreen('menu')">Готово</button>
+    </div>
+  </div>
+
+  <!-- ══ GAME ══ -->
+  <div class="screen" id="screen-game">
+    <canvas id="game-canvas"></canvas>
+
+    <div class="hud">
+      <div class="hud-side">
+        <div class="hud-dot" style="background:#3a6bc8;"></div>
+        <div>
+          <div class="hud-label">Игрок</div>
+          <div class="hud-num" id="hud-p1">0</div>
+        </div>
+      </div>
+      <div class="hud-sep">:</div>
+      <div class="hud-side">
+        <div>
+          <div class="hud-label" style="text-align:right;">Бот</div>
+          <div class="hud-num" id="hud-p2">0</div>
+        </div>
+        <div class="hud-dot" style="background:#c83a3a;"></div>
+      </div>
+    </div>
+
+    <div id="fps-display">60 FPS</div>
+    <button id="pause-btn" onclick="App.togglePause()">⏸</button>
+
+    <div id="goal-bar"></div>
+    <div id="goal-pill"></div>
+  </div>
+
+  <!-- ══ PAUSE ══ -->
+  <div class="screen" id="screen-pause">
+    <div class="modal-card">
+      <div class="modal-title">Пауза</div>
+      <button class="btn btn-primary" onclick="App.togglePause()">▶ Продолжить</button>
+      <button class="btn btn-ghost"   onclick="App.quitToMenu()">🏠 В меню</button>
+    </div>
+  </div>
+
+  <!-- ══ GAME OVER ══ -->
+  <div class="screen" id="screen-gameover">
+    <div class="go-card">
+      <div class="go-emoji" id="go-emoji">🏆</div>
+      <div class="go-result" id="go-result">Победа!</div>
+      <div class="go-score">
+        <span class="go-blue" id="go-p1">0</span>
+        <span class="go-sep">:</span>
+        <span class="go-red"  id="go-p2">0</span>
+      </div>
+      <div class="go-actions">
+        <button class="btn btn-primary" onclick="App.startGame()">🔄 Ещё раз</button>
+        <button class="btn btn-ghost"   onclick="App.quitToMenu()">🏠 В меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exit dialog -->
+  <div id="exit-dialog">
+    <div class="exit-card">
+      <p>Браузер не разрешает закрыть вкладку автоматически.<br>Закройте приложение вручную.</p>
+      <button class="btn btn-ghost btn-sm"
+              onclick="document.getElementById('exit-dialog').classList.remove('visible')">
+        Понятно
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+/* ══════════════════════════════════════════════════
+   HOCKEY 2D — FrizeDev
+   Clean architecture: Themes → Settings → Game → App
+   ══════════════════════════════════════════════════ */
+
+/* ──────────────────────────────────────────────────
+   THEMES
+────────────────────────────────────────────────── */
+const THEMES = {
+  ice: {
+    name:'Лёд',
+    splashBg:'linear-gradient(160deg,#1a2a4a 0%,#0f1e36 100%)',
+    menuBg:'#f0f4fb', gameBg:'#dce6f5', cardBg:'#fff',
+    uiText:'#1a2a4a', uiMuted:'#8a9ab5',
+    btnPrimary:'#1a2a4a', btnPrimaryH:'#243654', toggleOn:'#1a2a4a',
+    fieldFill:'#c8d8f0', fieldStroke:'#9ab5d8',
+    lineColor:'rgba(60,100,200,0.3)', centerColor:'rgba(60,100,200,0.12)',
+    puck:'#2a3a5a', player:'#3a6bc8', bot:'#c83a3a',
+    sw:'linear-gradient(135deg,#c8d8f0,#9ab5d8)',
+  },
+  snow: {
+    name:'Снег',
+    splashBg:'linear-gradient(160deg,#3d4a5c 0%,#252e3a 100%)',
+    menuBg:'#f6f6f6', gameBg:'#ebebeb', cardBg:'#fff',
+    uiText:'#1c1c1c', uiMuted:'#888',
+    btnPrimary:'#2d3748', btnPrimaryH:'#3a4a60', toggleOn:'#2d3748',
+    fieldFill:'#dedede', fieldStroke:'#b8b8b8',
+    lineColor:'rgba(80,80,80,0.25)', centerColor:'rgba(80,80,80,0.1)',
+    puck:'#1a1a1a', player:'#3a6bc8', bot:'#c83a3a',
+    sw:'linear-gradient(135deg,#e4e4e4,#c0c0c0)',
+  },
+  classic: {
+    name:'Классика',
+    splashBg:'linear-gradient(160deg,#1b4332 0%,#0d2b1f 100%)',
+    menuBg:'#f0f7f2', gameBg:'#d8edd8', cardBg:'#fff',
+    uiText:'#1b2e1b', uiMuted:'#7a9a7a',
+    btnPrimary:'#1b4332', btnPrimaryH:'#255e45', toggleOn:'#1b4332',
+    fieldFill:'#2d7a4a', fieldStroke:'#1f5c38',
+    lineColor:'rgba(255,255,255,0.3)', centerColor:'rgba(255,255,255,0.12)',
+    puck:'#111', player:'#3a6bc8', bot:'#c83a3a',
+    sw:'linear-gradient(135deg,#2d7a4a,#1b4332)',
+  },
+  dark: {
+    name:'Тёмная',
+    splashBg:'linear-gradient(160deg,#1a1a2e 0%,#0d0d1a 100%)',
+    menuBg:'#141420', gameBg:'#0d0d1a', cardBg:'#1e1e30',
+    uiText:'#dde0f0', uiMuted:'#5a5a90',
+    btnPrimary:'#383868', btnPrimaryH:'#484898', toggleOn:'#5858b0',
+    fieldFill:'#16162a', fieldStroke:'#2a2a50',
+    lineColor:'rgba(130,130,220,0.22)', centerColor:'rgba(130,130,220,0.08)',
+    puck:'#e0e0ff', player:'#5888e8', bot:'#e05858',
+    sw:'linear-gradient(135deg,#1e1e30,#0d0d1a)',
+    rowBorder:'rgba(255,255,255,0.05)',
+    chipBorder:'rgba(255,255,255,0.12)',
+    inputBg:'rgba(255,255,255,0.04)',
+    btnGhost:'rgba(255,255,255,0.07)',
+    btnGhostHover:'rgba(255,255,255,0.11)',
+  },
+  sand: {
+    name:'Песок',
+    splashBg:'linear-gradient(160deg,#8b6914 0%,#5c4409 100%)',
+    menuBg:'#fdf6e3', gameBg:'#f5e6c8', cardBg:'#fff8e8',
+    uiText:'#3d2b00', uiMuted:'#a08040',
+    btnPrimary:'#7a5a10', btnPrimaryH:'#9a7220', toggleOn:'#7a5a10',
+    fieldFill:'#e8c87a', fieldStroke:'#c8a858',
+    lineColor:'rgba(100,70,0,0.28)', centerColor:'rgba(100,70,0,0.1)',
+    puck:'#2e1e00', player:'#3a6bc8', bot:'#c83a3a',
+    sw:'linear-gradient(135deg,#e8c87a,#c8a858)',
+  },
+  slate: {
+    name:'Серый',
+    splashBg:'linear-gradient(160deg,#334155 0%,#1e293b 100%)',
+    menuBg:'#f1f5f9', gameBg:'#e2e8f0', cardBg:'#fff',
+    uiText:'#1e293b', uiMuted:'#94a3b8',
+    btnPrimary:'#334155', btnPrimaryH:'#475569', toggleOn:'#334155',
+    fieldFill:'#ccd5e0', fieldStroke:'#94a3b8',
+    lineColor:'rgba(51,65,85,0.26)', centerColor:'rgba(51,65,85,0.09)',
+    puck:'#1e293b', player:'#3a6bc8', bot:'#c83a3a',
+    sw:'linear-gradient(135deg,#ccd5e0,#94a3b8)',
+  },
+};
+
+/* ──────────────────────────────────────────────────
+   SETTINGS  (persisted to localStorage)
+────────────────────────────────────────────────── */
+const Cfg = {
+  theme:'ice', scale:1, fps:false, side:'bottom', bgUrl:'',
+  load() {
+    try {
+      const s = JSON.parse(localStorage.getItem('hk_cfg') || '{}');
+      if (THEMES[s.theme])            this.theme = s.theme;
+      if ([0.75,1,1.2].includes(+s.scale)) this.scale = +s.scale;
+      if (typeof s.fps === 'boolean') this.fps = s.fps;
+      if (s.side==='top'||s.side==='bottom') this.side = s.side;
+      if (typeof s.bgUrl === 'string') this.bgUrl = s.bgUrl;
+    } catch(_) {}
+  },
+  save() {
+    try { localStorage.setItem('hk_cfg', JSON.stringify(this)); } catch(_) {}
+  },
+};
+
+/* ──────────────────────────────────────────────────
+   APPLY THEME CSS VARS
+────────────────────────────────────────────────── */
+function applyTheme(k) {
+  const t = THEMES[k] || THEMES.ice;
+  const R = document.documentElement.style;
+  const set = (n,v) => R.setProperty(n,v);
+  set('--menu-bg',      t.menuBg);
+  set('--game-bg',      t.gameBg);
+  set('--card-bg',      t.cardBg);
+  set('--ui-text',      t.uiText);
+  set('--ui-muted',     t.uiMuted);
+  set('--btn-primary',  t.btnPrimary);
+  set('--btn-primary-hover', t.btnPrimaryH);
+  set('--toggle-on',    t.toggleOn);
+  set('--row-border',   t.rowBorder  || 'rgba(0,0,0,0.06)');
+  set('--chip-border',  t.chipBorder || 'rgba(0,0,0,0.12)');
+  set('--input-bg',     t.inputBg    || 'rgba(0,0,0,0.03)');
+  set('--btn-ghost',    t.btnGhost   || 'rgba(0,0,0,0.06)');
+  set('--btn-ghost-hover', t.btnGhostHover || 'rgba(0,0,0,0.1)');
+  // Splash bg: custom URL takes priority
+  const splash = Cfg.bgUrl
+    ? `url('${Cfg.bgUrl}') center/cover no-repeat, ${t.splashBg}`
+    : t.splashBg;
+  set('--splash-bg', splash);
+}
+
+/* ──────────────────────────────────────────────────
+   THEME GRID  (build swatches)
+────────────────────────────────────────────────── */
+function buildThemeGrid() {
+  const grid = document.getElementById('theme-grid');
+  grid.innerHTML = '';
+  for (const [k, t] of Object.entries(THEMES)) {
+    const el = document.createElement('div');
+    el.className = 'theme-sw' + (k === Cfg.theme ? ' on' : '');
+    el.dataset.k = k;
+    el.onclick = () => App.setTheme(k);
+    el.innerHTML = `<div class="theme-sw-inner" style="background:${t.sw};">
+      <span class="theme-sw-name">${t.name}</span></div>`;
+    grid.appendChild(el);
+  }
+}
+
+/* ──────────────────────────────────────────────────
+   GAME ENGINE
+────────────────────────────────────────────────── */
+const Engine = (() => {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  /* Dimensions */
+  let W=0, H=0;
+  let FX=0, FY=0, FW=0, FH=0;  // field rect
+  let GW=0, GH=0;               // goal size
+  let PR=0, PUCKR=0;            // radii
+
+  /* Game state */
+  let score = [0,0];
+  let running = false;
+  let paused  = false;
+  let cooldown = 0;             // frames after goal
+  const GOAL_PAUSE = 90;        // ~1.5s
+  const WIN = 7;
+
+  /* Entities */
+  let puck   = {x:0,y:0,vx:0,vy:0};
+  let player = {x:0,y:0,px:0,py:0};  // px/py = previous (for velocity)
+  let bot    = {x:0,y:0,vx:0,vy:0};
+
+  /* Input target */
+  let iX=0, iY=0;
+
+  /* Timing */
+  let lastTs = 0, rafId = 0;
+  let fpsFrames=0, fpsTime=0, fpsVal=60;
+
+  /* ── Resize ── */
+  function resize() {
+    W = canvas.width  = canvas.offsetWidth;
+    H = canvas.height = canvas.offsetHeight;
+    const sc   = Cfg.scale;
+    const hudH = 54;
+    const padX = W * 0.055;
+    const padY = W * 0.035;
+
+    FW = Math.round(Math.min(W - padX*2, (H - hudH - padY*2) * 0.62) * sc);
+    FH = Math.round(FW / 0.62);
+    if (FH > H - hudH - padY*2) {
+      FH = Math.round(H - hudH - padY*2);
+      FW = Math.round(FH * 0.62);
+    }
+
+    FX = Math.round((W - FW) / 2);
+    FY = Math.round(hudH + (H - hudH - FH) / 2);
+    GW  = Math.round(FW * 0.38);
+    GH  = Math.max(Math.round(FH * 0.034), 13);
+    PR  = Math.round(Math.min(FW, FH) * 0.075);
+    PUCKR = Math.round(Math.min(FW, FH) * 0.048);
+  }
+
+  /* ── Zone helpers ── */
+  function playerZone() {
+    // Returns [minY, maxY, homeY] for player based on side setting
+    if (Cfg.side === 'bottom') {
+      return { minY: FY + FH*0.46, maxY: FY+FH-PR, homeY: FY+FH*0.78 };
+    }
+    return { minY: FY+PR, maxY: FY+FH*0.54, homeY: FY+FH*0.22 };
+  }
+  function botZone() {
+    if (Cfg.side === 'bottom') {
+      return { minY: FY+PR, maxY: FY+FH*0.54, homeY: FY+FH*0.22 };
+    }
+    return { minY: FY+FH*0.46, maxY: FY+FH-PR, homeY: FY+FH*0.78 };
+  }
+
+  /* ── Reset entities ── */
+  function resetEntities(scorer) {
+    // Center puck
+    puck.x = FX + FW/2;
+    puck.y = FY + FH/2;
+    // Serve puck toward the team that was scored against
+    let angle;
+    if (scorer < 0) {
+      angle = (Math.random() > 0.5 ? 1 : -1) * (Math.PI/2) + (Math.random()-0.5)*0.5;
+    } else {
+      const scoredAgainst = 1 - scorer; // 0=player,1=bot
+      const goingDown = (scoredAgainst === 1 && Cfg.side==='bottom') ||
+                        (scoredAgainst === 0 && Cfg.side==='top');
+      angle = (goingDown ? Math.PI/2 : -Math.PI/2) + (Math.random()-0.5)*0.6;
+    }
+    puck.vx = Math.cos(angle) * 2.8;
+    puck.vy = Math.sin(angle) * 2.8;
+
+    // Reset player & bot
+    const pz = playerZone(), bz = botZone();
+    player.x = FX + FW/2; player.y = pz.homeY;
+    player.px = player.x; player.py = player.y;
+    iX = player.x; iY = player.y;
+    bot.x = FX + FW/2; bot.y = bz.homeY;
+    bot.vx = 0; bot.vy = 0;
+  }
+
+  /* ── Start / stop ── */
+  function start() {
+    resize();
+    score = [0,0];
+    paused = false; cooldown = 0;
+    resetEntities(-1);
+    updateHUD();
+    running = true;
+    lastTs = performance.now();
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+  function stop() { running = false; cancelAnimationFrame(rafId); }
+  function setPaused(v) {
+    paused = v;
+    if (!v) { lastTs = performance.now(); rafId = requestAnimationFrame(loop); }
+  }
+
+  /* ── Main loop ── */
+  function loop(ts) {
+    if (!running) return;
+    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+
+    // FPS
+    fpsFrames++; fpsTime += dt;
+    if (fpsTime >= 0.5) {
+      fpsVal = Math.round(fpsFrames / fpsTime);
+      fpsFrames = 0; fpsTime = 0;
+      if (Cfg.fps) document.getElementById('fps-display').textContent = fpsVal + ' FPS';
+    }
+
+    if (!paused) tick();
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  /* ── Tick ── */
+  function tick() {
+    if (cooldown > 0) { cooldown--; return; }
+    stepPlayer();
+    stepBot();
+    stepPuck();
+    collide(player, PR);
+    collide(bot, PR);
+    checkGoals();
+  }
+
+  /* ─ Player movement ─ */
+  function stepPlayer() {
+    const pz = playerZone();
+    player.px = player.x; player.py = player.y;
+    // Smooth follow input
+    const k = 0.25; // lerp factor (frame-independent approx)
+    player.x += (iX - player.x) * k;
+    player.y += (iY - player.y) * k;
+    // Clamp to half
+    player.x = clamp(player.x, FX+PR, FX+FW-PR);
+    player.y = clamp(player.y, pz.minY, pz.maxY);
+  }
+
+  /* ─ Bot AI ─ */
+  function stepBot() {
+    const bz = botZone();
+    const prevX = bot.x, prevY = bot.y;
+    const speed = 3.6;
+
+    // Decide target: chase if puck in bot's half, else defend
+    const inBotHalf = (Cfg.side==='bottom')
+      ? puck.y < FY + FH*0.5
+      : puck.y > FY + FH*0.5;
+
+    let tx, ty;
+    if (inBotHalf) {
+      tx = puck.x;
+      ty = puck.y + PR * (Cfg.side==='bottom' ? 1.4 : -1.4);
+    } else {
+      // Defend: track puck x, stay near own goal line
+      tx = clamp(puck.x, FX + GW*0.4, FX + FW - GW*0.4);
+      ty = bz.homeY;
+    }
+    tx = clamp(tx, FX+PR, FX+FW-PR);
+    ty = clamp(ty, bz.minY, bz.maxY);
+
+    const dx = tx - bot.x, dy = ty - bot.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0.5) {
+      const mv = Math.min(d, speed);
+      bot.x += (dx/d)*mv;
+      bot.y += (dy/d)*mv;
+    }
+    bot.x = clamp(bot.x, FX+PR, FX+FW-PR);
+    bot.y = clamp(bot.y, bz.minY, bz.maxY);
+    bot.vx = bot.x - prevX;
+    bot.vy = bot.y - prevY;
+  }
+
+  /* ─ Puck physics ─ */
+  function stepPuck() {
+    const MAX_SPD = 16;
+    const FRICTION = 0.995;
+
+    puck.x += puck.vx;
+    puck.y += puck.vy;
+    puck.vx *= FRICTION;
+    puck.vy *= FRICTION;
+
+    const spd = Math.hypot(puck.vx, puck.vy);
+    if (spd > MAX_SPD) {
+      puck.vx = (puck.vx/spd)*MAX_SPD;
+      puck.vy = (puck.vy/spd)*MAX_SPD;
+    }
+
+    const gx1 = FX + (FW-GW)/2, gx2 = gx1+GW;
+
+    // Left wall
+    if (puck.x - PUCKR < FX) {
+      puck.x = FX + PUCKR;
+      puck.vx = Math.abs(puck.vx) * 0.82;
+    }
+    // Right wall
+    if (puck.x + PUCKR > FX+FW) {
+      puck.x = FX+FW - PUCKR;
+      puck.vx = -Math.abs(puck.vx) * 0.82;
+    }
+    // Top wall (skip if inside goal mouth)
+    if (puck.y - PUCKR < FY) {
+      if (!(puck.x > gx1 && puck.x < gx2)) {
+        puck.y = FY + PUCKR;
+        puck.vy = Math.abs(puck.vy) * 0.82;
+      }
+    }
+    // Bottom wall (skip if inside goal mouth)
+    if (puck.y + PUCKR > FY+FH) {
+      if (!(puck.x > gx1 && puck.x < gx2)) {
+        puck.y = FY+FH - PUCKR;
+        puck.vy = -Math.abs(puck.vy) * 0.82;
+      }
+    }
+  }
+
+  /* ─ Puck-paddle collision ─ */
+  function collide(paddle, r) {
+    const dx = puck.x - paddle.x;
+    const dy = puck.y - paddle.y;
+    const dist = Math.hypot(dx, dy);
+    const minD = r + PUCKR;
+    if (dist >= minD || dist < 0.001) return;
+
+    // Push out
+    const nx = dx/dist, ny = dy/dist;
+    const overlap = minD - dist;
+    puck.x += nx * overlap;
+    puck.y += ny * overlap;
+
+    // Paddle velocity
+    const pvx = (paddle === player) ? (player.x - player.px) * 0.7 : (paddle.vx||0) * 0.6;
+    const pvy = (paddle === player) ? (player.y - player.py) * 0.7 : (paddle.vy||0) * 0.6;
+
+    // Reflect puck velocity
+    const relVx = puck.vx - pvx;
+    const relVy = puck.vy - pvy;
+    const dot = relVx*nx + relVy*ny;
+    if (dot < 0) {
+      const rest = 0.82;
+      puck.vx -= (1+rest)*dot*nx;
+      puck.vy -= (1+rest)*dot*ny;
+      // Add paddle push
+      puck.vx += pvx*0.45;
+      puck.vy += pvy*0.45;
+      // Ensure minimum speed
+      const ns = Math.hypot(puck.vx, puck.vy);
+      if (ns < 2.5) { puck.vx = nx*3; puck.vy = ny*3; }
+    }
+  }
+
+  /* ─ Goal check ─ */
+  function checkGoals() {
+    const gx1 = FX + (FW-GW)/2, gx2 = gx1+GW;
+    const inX  = puck.x > gx1+PUCKR*0.4 && puck.x < gx2-PUCKR*0.4;
+
+    // Top goal entered
+    if (puck.y - PUCKR < FY && inX) {
+      const scorer = (Cfg.side==='bottom') ? 0 : 1;
+      goal(scorer); return;
+    }
+    // Bottom goal entered
+    if (puck.y + PUCKR > FY+FH && inX) {
+      const scorer = (Cfg.side==='bottom') ? 1 : 0;
+      goal(scorer);
+    }
+  }
+
+  function goal(scorer) {
+    score[scorer]++;
+    updateHUD();
+    cooldown = GOAL_PAUSE;
+    App.showGoalBanner(scorer);
+    setTimeout(() => {
+      App.hideGoalBanner();
+      resetEntities(scorer);
+    }, (GOAL_PAUSE/60)*1000 - 50);
+    if (score[scorer] >= WIN) {
+      setTimeout(() => App.showGameOver([...score]), (GOAL_PAUSE/60)*1000 + 350);
+    }
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-p1').textContent = score[0];
+    document.getElementById('hud-p2').textContent = score[1];
+  }
+
+  /* ─────────────────────────────────────────
+     DRAW
+  ───────────────────────────────────────── */
+  function render() {
+    const t = THEMES[Cfg.theme] || THEMES.ice;
+    ctx.clearRect(0, 0, W, H);
+
+    // Background fill
+    ctx.fillStyle = t.gameBg;
+    ctx.fillRect(0, 0, W, H);
+
+    drawField(t);
+    drawGoals(t);
+    drawPaddle(bot.x, bot.y, PR, t.bot, true);
+    drawPaddle(player.x, player.y, PR, t.player, false);
+    drawPuck(t);
+  }
+
+  /* ─ Field ─ */
+  function drawField(t) {
+    ctx.fillStyle = t.fieldFill;
+    ctx.beginPath();
+    rrect(FX, FY, FW, FH, 10);
+    ctx.fill();
+
+    // Subtle line pattern
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = t.lineColor;
+    ctx.lineWidth = 1;
+    for (let x = FX+20; x < FX+FW-10; x += Math.round(FW/9)) {
+      ctx.beginPath(); ctx.moveTo(x, FY+4); ctx.lineTo(x, FY+FH-4); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Center line
+    ctx.strokeStyle = t.lineColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(FX+10, FY+FH/2);
+    ctx.lineTo(FX+FW-10, FY+FH/2);
+    ctx.stroke();
+
+    // Center circle
+    ctx.beginPath();
+    ctx.arc(FX+FW/2, FY+FH/2, FW*0.095, 0, Math.PI*2);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Center dot
+    ctx.beginPath();
+    ctx.arc(FX+FW/2, FY+FH/2, 4, 0, Math.PI*2);
+    ctx.fillStyle = t.lineColor;
+    ctx.fill();
+
+    // Face-off dots
+    const fp = FW*0.2;
+    [[FX+fp, FY+FH*0.27],[FX+FW-fp, FY+FH*0.27],
+     [FX+fp, FY+FH*0.73],[FX+FW-fp, FY+FH*0.73]].forEach(([cx,cy]) => {
+      ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2);
+      ctx.fillStyle = t.lineColor; ctx.fill();
+    });
+
+    // Crease areas
+    ctx.fillStyle = t.centerColor;
+    ctx.save(); ctx.globalAlpha = 0.7;
+    // top
+    ctx.beginPath();
+    ctx.arc(FX+FW/2, FY, FW*0.2, 0, Math.PI);
+    ctx.fill();
+    // bottom
+    ctx.beginPath();
+    ctx.arc(FX+FW/2, FY+FH, FW*0.2, Math.PI, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // Border
+    ctx.strokeStyle = t.fieldStroke;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    rrect(FX, FY, FW, FH, 10);
+    ctx.stroke();
+  }
+
+  /* ─ Goals ─ */
+  function drawGoals(t) {
+    const gx = FX + (FW-GW)/2;
+    drawGoalBox(gx, FY-GH, GW, GH, t, true);
+    drawGoalBox(gx, FY+FH, GW, GH, t, false);
+  }
+
+  function drawGoalBox(gx, gy, gw, gh, t, top) {
+    // Net fill
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.beginPath();
+    if (top) rrect(gx, gy, gw, gh, [6,6,0,0]);
+    else     rrect(gx, gy, gw, gh, [0,0,6,6]);
+    ctx.fill();
+
+    // Net lines
+    ctx.save(); ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = t.fieldStroke; ctx.lineWidth = 1;
+    for (let i=1;i<4;i++) {
+      const nx = gx + (gw/4)*i;
+      ctx.beginPath(); ctx.moveTo(nx,gy); ctx.lineTo(nx,gy+gh); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(gx,gy+gh/2); ctx.lineTo(gx+gw,gy+gh/2); ctx.stroke();
+    ctx.restore();
+
+    // Goal line (the one on the field edge)
+    ctx.strokeStyle = t.fieldStroke;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, top ? gy+gh : gy);
+    ctx.lineTo(gx+gw, top ? gy+gh : gy);
+    ctx.stroke();
+
+    // Posts
+    ctx.fillStyle = t.fieldStroke;
+    ctx.fillRect(gx-2.5, gy, 5, gh);
+    ctx.fillRect(gx+gw-2.5, gy, 5, gh);
+  }
+
+  /* ─ Paddle ─ */
+  function drawPaddle(x, y, r, color, isBot) {
+    // Shadow
+    ctx.save(); ctx.globalAlpha = 0.14;
+    ctx.beginPath(); ctx.ellipse(x+2,y+3,r*0.9,r*0.5,0,0,Math.PI*2);
+    ctx.fillStyle='#000'; ctx.fill(); ctx.restore();
+
+    // Body
+    const g = ctx.createRadialGradient(x-r*0.22,y-r*0.22,r*0.08, x,y,r);
+    g.addColorStop(0, lighten(color,0.28));
+    g.addColorStop(1, darken(color,0.12));
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle = g; ctx.fill();
+
+    // Inner ring
+    ctx.beginPath(); ctx.arc(x,y,r*0.6,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.2)'; ctx.lineWidth=2; ctx.stroke();
+
+    // Highlight
+    ctx.beginPath(); ctx.arc(x-r*0.26,y-r*0.26,r*0.22,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.fill();
+
+    // AI label
+    if (isBot) {
+      ctx.fillStyle='rgba(255,255,255,0.7)';
+      ctx.font = `600 ${Math.round(r*0.48)}px DM Sans,sans-serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('AI', x, y+1);
+    }
+  }
+
+  /* ─ Puck ─ */
+  function drawPuck(t) {
+    const x=puck.x, y=puck.y, r=PUCKR;
+
+    // Shadow
+    ctx.save(); ctx.globalAlpha=0.18;
+    ctx.beginPath(); ctx.ellipse(x+1,y+2,r*0.88,r*0.52,0,0,Math.PI*2);
+    ctx.fillStyle='#000'; ctx.fill(); ctx.restore();
+
+    const g = ctx.createRadialGradient(x-r*0.28,y-r*0.28,1, x,y,r);
+    g.addColorStop(0, lighten(t.puck,0.35));
+    g.addColorStop(1, darken(t.puck,0.15));
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=g; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.1)'; ctx.lineWidth=1; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(x-r*0.28,y-r*0.28,r*0.22,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fill();
+  }
+
+  /* ─ Utils ─ */
+  function rrect(x,y,w,h,r) {
+    // r can be number or [tl,tr,br,bl]
+    if (typeof r==='number') r=[r,r,r,r];
+    const [tl,tr,br,bl]=r;
+    ctx.moveTo(x+tl,y);
+    ctx.lineTo(x+w-tr,y);   ctx.quadraticCurveTo(x+w,y,   x+w,y+tr);
+    ctx.lineTo(x+w,y+h-br); ctx.quadraticCurveTo(x+w,y+h, x+w-br,y+h);
+    ctx.lineTo(x+bl,y+h);   ctx.quadraticCurveTo(x,y+h,   x,y+h-bl);
+    ctx.lineTo(x,y+tl);     ctx.quadraticCurveTo(x,y,     x+tl,y);
+  }
+  function clamp(v,a,b){ return v<a?a:v>b?b:v; }
+  function lighten(hex,a){ return adjColor(hex,a); }
+  function darken(hex,a) { return adjColor(hex,-a); }
+  function adjColor(hex,a){
+    hex=hex.replace('#','');
+    if(hex.length===3) hex=hex.split('').map(c=>c+c).join('');
+    const n=parseInt(hex,16);
+    const r=clamp(((n>>16)&255)+Math.round(255*a),0,255);
+    const g=clamp(((n>>8)&255) +Math.round(255*a),0,255);
+    const b=clamp((n&255)      +Math.round(255*a),0,255);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  /* ─ Input ─ */
+  function setupInput(){
+    canvas.addEventListener('mousemove', e=>{
+      const rc=canvas.getBoundingClientRect();
+      iX=(e.clientX-rc.left)*(W/rc.width);
+      iY=(e.clientY-rc.top)*(H/rc.height);
+    });
+    const onT=e=>{
+      e.preventDefault();
+      const t=e.touches[0]; if(!t)return;
+      const rc=canvas.getBoundingClientRect();
+      iX=(t.clientX-rc.left)*(W/rc.width);
+      iY=(t.clientY-rc.top)*(H/rc.height);
+    };
+    canvas.addEventListener('touchstart',onT,{passive:false});
+    canvas.addEventListener('touchmove', onT,{passive:false});
+    window.addEventListener('resize',()=>{
+      resize();
+      const pz=playerZone();
+      player.x=clamp(player.x,FX+PR,FX+FW-PR);
+      player.y=clamp(player.y,pz.minY,pz.maxY);
+      iX=player.x; iY=player.y;
+    });
+  }
+
+  setupInput();
+  return { start, stop, setPaused };
+})();
+
+/* ──────────────────────────────────────────────────
+   APP CONTROLLER
+────────────────────────────────────────────────── */
+const App = {
+  cur: 'splash',
+
+  init() {
+    Cfg.load();
+    applyTheme(Cfg.theme);
+    buildThemeGrid();
+    this.syncUI();
+    this.bindSplash();
+  },
+
+  showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('visible'));
+    document.getElementById('screen-'+name).classList.add('visible');
+    this.cur = name;
+  },
+
+  bindSplash() {
+    const el = document.getElementById('screen-splash');
+    const go = () => {
+      el.style.transition = 'opacity 0.38s ease';
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      setTimeout(()=>{ el.classList.remove('visible'); this.showScreen('menu'); }, 380);
+    };
+    el.addEventListener('click', go);
+    el.addEventListener('touchstart', e=>{ e.preventDefault(); go(); }, {passive:false});
+  },
+
+  startGame() {
+    this.showScreen('game');
+    document.getElementById('screen-pause').classList.remove('visible');
+    document.getElementById('screen-gameover').classList.remove('visible');
+    document.getElementById('pause-btn').textContent = '⏸';
+    Engine.start();
+  },
+
+  exitApp() {
+    window.close();
+    setTimeout(()=>{
+      document.getElementById('exit-dialog').classList.add('visible');
+    }, 300);
+  },
+
+  gotoSettings() {
+    this.showScreen('settings');
+  },
+
+  togglePause() {
+    const p = document.getElementById('screen-pause');
+    const open = p.classList.contains('visible');
+    if (open) {
+      p.classList.remove('visible');
+      document.getElementById('pause-btn').textContent = '⏸';
+      Engine.setPaused(false);
+    } else {
+      p.classList.add('visible');
+      document.getElementById('pause-btn').textContent = '▶';
+      Engine.setPaused(true);
+    }
+  },
+
+  quitToMenu() {
+    Engine.stop();
+    this.hideGoalBanner();
+    document.getElementById('screen-pause').classList.remove('visible');
+    document.getElementById('screen-gameover').classList.remove('visible');
+    this.showScreen('menu');
+  },
+
+  showGameOver(sc) {
+    Engine.stop();
+    document.getElementById('go-p1').textContent = sc[0];
+    document.getElementById('go-p2').textContent = sc[1];
+    let emoji, result;
+    if      (sc[0]>sc[1]) { emoji='🏆'; result='Вы победили!'; }
+    else if (sc[1]>sc[0]) { emoji='😤'; result='Бот победил'; }
+    else                   { emoji='🤝'; result='Ничья'; }
+    document.getElementById('go-emoji').textContent = emoji;
+    document.getElementById('go-result').textContent = result;
+    setTimeout(()=> this.showScreen('gameover'), 180);
+  },
+
+  showGoalBanner(scorer) {
+    // scorer 0 = player (blue), 1 = bot (red)
+    const bar  = document.getElementById('goal-bar');
+    const pill = document.getElementById('goal-pill');
+    bar.style.background = scorer===0 ? '#3a6bc8' : '#c83a3a';
+    pill.textContent = scorer===0 ? '🎉 Гол!' : '😬 Пропущен!';
+    requestAnimationFrame(()=>{
+      bar.classList.add('show');
+      pill.classList.add('show');
+    });
+  },
+
+  hideGoalBanner() {
+    document.getElementById('goal-bar').classList.remove('show');
+    document.getElementById('goal-pill').classList.remove('show');
+  },
+
+  /* Settings actions */
+  setTheme(k) {
+    Cfg.theme = k; Cfg.save();
+    applyTheme(k);
+    document.querySelectorAll('.theme-sw').forEach(s=>{
+      s.classList.toggle('on', s.dataset.k===k);
+    });
+  },
+
+  setScale(v) {
+    Cfg.scale = v; Cfg.save();
+    document.querySelectorAll('#scale-chips .chip').forEach(c=>{
+      c.classList.toggle('on', +c.dataset.v===v);
+    });
+  },
+
+  setFps(v) {
+    Cfg.fps = v; Cfg.save();
+    const el = document.getElementById('fps-display');
+    el.style.display = v ? 'block' : 'none';
+  },
+
+  setSide(v) {
+    Cfg.side = v; Cfg.save();
+    document.querySelectorAll('#side-chips .chip').forEach(c=>{
+      c.classList.toggle('on', c.dataset.v===v);
+    });
+  },
+
+  applyBgUrl() {
+    const url = document.getElementById('bg-url').value.trim();
+    Cfg.bgUrl = url; Cfg.save();
+    applyTheme(Cfg.theme);
+  },
+
+  syncUI() {
+    // Chips
+    document.querySelectorAll('#scale-chips .chip').forEach(c=>{
+      c.classList.toggle('on', +c.dataset.v===Cfg.scale);
+    });
+    document.querySelectorAll('#side-chips .chip').forEach(c=>{
+      c.classList.toggle('on', c.dataset.v===Cfg.side);
+    });
+    // FPS toggle
+    document.getElementById('fps-toggle').checked = Cfg.fps;
+    if (Cfg.fps) document.getElementById('fps-display').style.display = 'block';
+    // BG url
+    if (Cfg.bgUrl) document.getElementById('bg-url').value = Cfg.bgUrl;
+  },
+};
+
+/* ── Boot ── */
+window.addEventListener('DOMContentLoaded', ()=> App.init());
+</script>
+</body>
+</html>
